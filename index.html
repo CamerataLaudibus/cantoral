@@ -478,6 +478,11 @@ ul.lista .n{align-self:start;padding-top:.3em}
 .parte-h .mini{min-height:44px;padding:0 10px;margin-right:-10px}
 .chip .mini{min-width:44px;min-height:44px}
 .chip .mini[data-act="quitarCanto"]{margin-left:6px}
+.chip .sinv{display:flex;align-items:center;gap:8px;text-align:left;white-space:nowrap;margin:4px 0 2px;padding:6px 0;background:none;border:0;color:var(--muted);font:inherit;font-family:var(--sans,system-ui,sans-serif);font-size:var(--f-ui);cursor:pointer;min-height:36px}
+.chip .sinv .caja{width:18px;height:18px;flex:none;border:1.5px solid currentColor;border-radius:4px;display:inline-flex;align-items:center;justify-content:center}
+.chip .sinv[aria-pressed="true"]{color:var(--rubric)}
+.chip .sinv[aria-pressed="true"] .caja{background:var(--rubric);border-color:var(--rubric)}
+.chip .sinv[aria-pressed="true"] .caja::after{content:"";width:5px;height:9px;border:solid var(--paper,#fff);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 .nota-btn{min-height:44px;padding:0 12px 0 0;display:inline-flex;align-items:center}
 .add-canto{min-height:44px}
 .trad-btn,.filtros button,.pcols-tabs button,.segm button,.rep-nombrar{position:relative}
@@ -887,7 +892,7 @@ function renderEditor(){
       ${p.s.length?`<div class="chips">${p.s.map((id,si)=>{const c=canto(id);return `
         <div class="chip">
           <span class="num">${c?esc(c.n):"?"}</span>
-          <span class="tt">${c?esc(c.t):"Canto no encontrado"}</span>
+          <span class="tt">${c?esc(c.t):"Canto no encontrado"}${p.k==="aclamacion"&&esAlleluia(id)?`<button class="sinv" data-act="versiculo" data-pi="${pi}" data-si="${si}" aria-pressed="${sinVersiculo(id)}"><span class="caja" aria-hidden="true"></span>Ocultar el versículo</button>`:""}</span>
           ${si>0?`<button class="mini" data-act="subir" data-pi="${pi}" data-si="${si}" aria-label="Subir">↑</button>`:""}
           <button class="mini" data-act="leer" data-id="${esc(id)}">Ver</button>
           <button class="mini" data-act="quitarCanto" data-pi="${pi}" data-si="${si}" aria-label="Quitar canto">✕</button>
@@ -1958,6 +1963,7 @@ document.addEventListener("click",async e=>{
     case "elegir": abrirSelector(+d.pi); break;
     case "agregar": { const p=r.p[S._pi]; const ya=p.s.includes(d.id); if(!ya) p.s.push(d.id); guardarBorrador(); cerrarCapa(); render(); toast(p.k==="ensayo"?(ya?"Ya estaba en el ensayo.":"Añadido al ensayo."):ya?"Ya estaba en "+(PARTE[p.k]?.n||"esta parte")+".":"Añadido a "+(PARTE[p.k]?.n||"esta parte")+"."); break; }
     case "quitarCanto": { const snap=instantanea(), c=canto(r.p[+d.pi].s[+d.si]); r.p[+d.pi].s.splice(+d.si,1); guardarBorrador(); render(); toastDeshacer((c?c.t:"Canto")+": quitado.",snap); break; }
+    case "versiculo": { const s=r.p[+d.pi].s, i=+d.si, id=String(s[i]); s[i]=sinVersiculo(id)? id.slice(0,-SV.length) : id+SV; guardarBorrador(); render(); toast(sinVersiculo(s[i])?"Se cantará solo el Alleluia, sin versículo.":"Se cantará con su versículo."); break; }
     case "subir": { const s=r.p[+d.pi].s, i=+d.si; [s[i-1],s[i]]=[s[i],s[i-1]]; guardarBorrador(); render(); break; }
     case "quitarParte": { const snap=instantanea(), k=r.p[+d.pi].k; r.p.splice(+d.pi,1); guardarBorrador(); render(); toastDeshacer((PARTE[k]?.n||"Parte")+": quitada del repertorio.",snap); break; }
     case "elegirMisa": abrirMisas(); break;
@@ -2069,7 +2075,36 @@ function gregIndice(){
   }));
   return _gIdx={idx,porParte,libres,propios,alleluias};
 }
-function cantoGreg(id){ return gregIndice().idx[String(id).slice(1)] || null; }
+function cantoGreg(id){
+  id=String(id);
+  if(id.endsWith(SV)) return alleluiaSinV(id);
+  return gregIndice().idx[id.slice(1)] || null;
+}
+/* Alleluia sin versículo: en el repertorio el canto se guarda como «g228-sv» y se canta solo el Alleluia con su jubilus */
+const SV="-sv", _sinV=new Map();
+let _gidsAl=null;
+function esAlleluia(id){
+  id=String(id).replace(/-sv$/,""); if(id[0]!=="g") return false;
+  if(!_gidsAl) _gidsAl=new Set(ALLELUIAS.map(a=>String(a[0])));
+  const gid=id.slice(1); return _gidsAl.has(gid) && /<sp>V\/<\/sp>/.test(GREG.gabc[gid]||"");
+}
+function sinVersiculo(id){ return String(id).endsWith(SV); }
+function alleluiaSinV(id){
+  if(_sinV.has(id)) return _sinV.get(id);
+  const base=esAlleluia(id) && gregIndice().idx[id.slice(1,-SV.length)];
+  const c=base? {...base, id, gid:base.gid+SV, sub:"Alleluia sin versículo", segs:null} : null;
+  if(c) _sinV.set(id,c); return c;
+}
+// GABC de una pieza; para «-sv», el del Alleluia cortado justo antes del primer versículo
+function gabcDe(gid){
+  gid=String(gid);
+  if(!gid.endsWith(SV)) return GREG.gabc[gid];
+  const g=GREG.gabc[gid.slice(0,-SV.length)]; if(!g) return g;
+  const i=g.indexOf("<sp>V/</sp>"); if(i<0) return g;
+  let pre=g.slice(0,i).replace(/\s+$/,"");
+  if(!/\(::\)$/.test(pre)) pre+=" (::)";
+  return pre+"\n";
+}
 function gregLista(parte){
   const {porParte,libres}=gregIndice();
   const l = parte==="libres" ? libres : parte ? porParte[parte] : [].concat(porParte.kyrie,porParte.gloria,porParte.credo,porParte.sanctus,porParte.agnus,porParte.ite,libres);
@@ -2104,7 +2139,7 @@ const TRAD_EMB = {"132":[["Ad te","A ti"],["levávi","elevo"],["ánimam meam:","
 let TRAD_DRIVE = {};
 /* ===== Traducciones interlineales (por frases) ===== */
 function normPal(s){ return String(s).replace(/<[^>]+>/g,"").replace(/[{}]/g,"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/æ/g,"ae").replace(/œ/g,"oe").replace(/j/g,"i").replace(/[^a-z]/g,""); }
-function traduccionDe(gid){ const t=(TRAD_DRIVE[gid]||TRAD_EMB[gid]); return t&&t.length?t:null; }
+function traduccionDe(gid){ gid=String(gid).replace(/-sv$/,""); const t=(TRAD_DRIVE[gid]||TRAD_EMB[gid]); return t&&t.length?t:null; }
 function insertarTraduccion(gabc, pares){
   const i=gabc.indexOf("%%"); const cab=i>=0?gabc.slice(0,i+2):"", cuerpo=i>=0?gabc.slice(i+2):gabc;
   const re=/([^()]*)\(([^)]*)\)/g; const pal=[]; let cur=null, m;
@@ -2318,7 +2353,7 @@ function svgPartitura(gid, ancho){
   if(_enCurso.has(clave)) return _enCurso.get(clave);
   const p=fuentesListas().then(()=>new Promise((ok,mal)=>{
     try{
-      let g=GREG.gabc[gid]; if(!g || !window.exsurge) return mal(new Error("sin partitura"));
+      let g=gabcDe(gid); if(!g || !window.exsurge) return mal(new Error("sin partitura"));
       if(trad) g=insertarTraduccion(g,trad);
       const ctxt=contextoExsurge();
       const maps=exsurge.Gabc.createMappingsFromSource(ctxt, gabcParaExsurge(gabcCuerpo(g))); espaciarSilabas(maps);
@@ -2491,7 +2526,7 @@ function aplicarFichas(lista,fichas,avisos){
 function registrarGregorianos(lista){
   (lista||[]).forEach(c=>{
     if(!c.greg || !c.gabc) return;
-    if(GREG.gabc[c.gid]!==c.gabc){ GREG.gabc[c.gid]=c.gabc; [..._svgCache.keys()].forEach(k=>{ if(k.startsWith(c.gid+"@")) _svgCache.delete(k); }); }
+    if(GREG.gabc[c.gid]!==c.gabc){ GREG.gabc[c.gid]=c.gabc; [..._svgCache.keys()].forEach(k=>{ if(k.startsWith(c.gid+"@")||k.startsWith(c.gid+SV+"@")) _svgCache.delete(k); }); }
   });
 }
 function leerArchivo(nombre,texto){
