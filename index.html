@@ -1945,6 +1945,9 @@ async function crearPDF(rep,opc,progreso){
           s.setAttribute("viewBox",`0 ${sup} ${p.ancho} ${fin-sup}`);
           s.setAttribute("width",p.ancho); s.setAttribute("height",fin-sup);
           doc.saveGraphicsState(); doc.rect(x0-3,y,w+6,(fin-sup)*k,null); doc.clip(); doc.discardPath();
+          // svg2pdf solo cambia la tipografía cuando un texto pide algo distinto de «normal»:
+          // si antes se escribió en cursiva («continuación», la nota), la partitura la heredaba.
+          fuente("normal",10.5);
           await doc.svg(s,{x:x0,y,width:w,height:(fin-sup)*k});
           doc.restoreGraphicsState();
           y+=(fin-sup)*k+2;
