@@ -484,8 +484,13 @@ ul.lista .n{align-self:start;padding-top:.3em}
 .chip .sinv{display:flex;align-items:center;gap:8px;text-align:left;white-space:nowrap;margin:4px 0 2px;padding:6px 0;background:none;border:0;color:var(--muted);font:inherit;font-family:var(--sans,system-ui,sans-serif);font-size:var(--f-ui);cursor:pointer;min-height:36px}
 .chip .sinv .caja{width:18px;height:18px;flex:none;border:1.5px solid currentColor;border-radius:4px;display:inline-flex;align-items:center;justify-content:center}
 .chip .sinv[aria-pressed="true"]{color:var(--rubric)}
-.chip .vsel{display:flex;align-items:center;gap:8px;margin:4px 0 2px;color:var(--muted);font-family:var(--sans,system-ui,sans-serif);font-size:var(--f-ui)}
-.chip .vsel select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.chip{flex-wrap:wrap;min-width:0}
+.chip .tt{min-width:0;overflow-wrap:break-word;hyphens:auto}
+.chip .num:empty{display:none}
+.chip:has(.num:empty) .extra{padding-left:0}
+.chip .extra{flex:1 0 100%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:var(--f-ui);padding:0 10px 6px calc(1.8em + 10px);margin-top:-4px}
+.chip .vsel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;max-width:100%;margin:4px 0 2px;color:var(--muted);font-family:var(--sans,system-ui,sans-serif);font-size:var(--f-ui)}
+.chip .vsel select{min-width:0;max-width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 .letania.vco{margin-top:1.2em}
 .letania.vco-ant{margin:.6em 0 0}
 .chip .sinv[aria-pressed="true"] .caja{background:var(--rubric);border-color:var(--rubric)}
@@ -899,10 +904,11 @@ function renderEditor(){
       ${p.s.length?`<div class="chips">${p.s.map((id,si)=>{const c=canto(id);return `
         <div class="chip">
           <span class="num">${c?esc(c.n):"?"}</span>
-          <span class="tt">${c?esc(c.t):"Canto no encontrado"}${p.k==="aclamacion"&&esAlleluia(id)?`<button class="sinv" data-act="versiculo" data-pi="${pi}" data-si="${si}" aria-pressed="${sinVersiculo(id)}"><span class="caja" aria-hidden="true"></span>Ocultar el versículo</button>`:""}${selVersos(c,id,r,pi,si)}</span>
+          <span class="tt">${c?esc(c.t):"Canto no encontrado"}</span>
           ${si>0?`<button class="mini" data-act="subir" data-pi="${pi}" data-si="${si}" aria-label="Subir">↑</button>`:""}
           <button class="mini" data-act="leer" data-id="${esc(id)}">Ver</button>
           <button class="mini" data-act="quitarCanto" data-pi="${pi}" data-si="${si}" aria-label="Quitar canto">✕</button>
+          ${(ex=>ex?`<div class="extra">${ex}</div>`:"")((p.k==="aclamacion"&&esAlleluia(id)?`<button class="sinv" data-act="versiculo" data-pi="${pi}" data-si="${si}" aria-pressed="${sinVersiculo(id)}"><span class="caja" aria-hidden="true"></span>Ocultar el versículo</button>`:"")+selVersos(c,id,r,pi,si))}
         </div>`}).join("")}</div>`:""}
       <button class="add-canto" data-act="elegir" data-pi="${pi}">${ens?"+ Agregar canto":p.s.length?"+ Otro canto para esta parte":"+ Elegir canto"}</button>
       ${ens?"":p.nota||S._notaPi===pi?`<input class="nota" data-in="nota" data-pi="${pi}" placeholder="Indicación (p. ej. estrofas 1, 3 y 5)" value="${esc(p.nota)}">`:`<button class="nota-btn" data-act="nota" data-pi="${pi}">+ Indicación</button>`}
