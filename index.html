@@ -487,6 +487,7 @@ ul.lista .n{align-self:start;padding-top:.3em}
 .chip .vsel{display:flex;align-items:center;gap:8px;margin:4px 0 2px;color:var(--muted);font-family:var(--sans,system-ui,sans-serif);font-size:var(--f-ui)}
 .chip .vsel select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 .letania.vco{margin-top:1.2em}
+.letania.vco-ant{margin:.6em 0 0}
 .chip .sinv[aria-pressed="true"] .caja{background:var(--rubric);border-color:var(--rubric)}
 .chip .sinv[aria-pressed="true"] .caja::after{content:"";width:5px;height:9px;border:solid var(--paper,#fff);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 .nota-btn{min-height:44px;padding:0 12px 0 0;display:inline-flex;align-items:center}
@@ -3308,7 +3309,7 @@ function custodios(cuerpo){
   var ul=notas.length? (notas[notas.length-1].match(/[a-m](?=[^a-m]*$)/i)||[""])[0].toLowerCase() : "";
   return {primera:pr, ultima: claves>1? "" : ul};
 }
-function versosGabc(antifona, versos, fin){
+function versosGabc(antifona, versos, fin, sinAnt){
   var modo=+((antifona.match(/^mode:\s*([1-8])/m)||[])[1]), tono=TONOS[modo];
   if(!tono) return null;
   var cuerpo=antifona.slice(antifona.indexOf('%%')+2);
@@ -3317,7 +3318,7 @@ function versosGabc(antifona, versos, fin){
   if(cl!==tono.clef){ var r=shiftGabcForClefChange([gM,gT],cl,tono.clef); if(r){ gM=r[0]; gT=r[1]; } }
   var gTertium=getTertiumQuid(gM,gT), sinMediacion=getTertiumQuid(gT,gM);
   // Al final de cada versículo, el custodio con la primera nota de la antífona (como en Chant Tools)
-  var cu=custodios(cuerpo), ini='', cierre=' (::) '+(cu.primera?'('+cu.primera+'+) ':'')+'^Ant.^() (Z)';
+  var cu=custodios(cuerpo), ini='', cierre=' (::) '+(cu.primera?'('+cu.primera+'+) ':'')+(sinAnt?'':'^Ant.^() ')+'(Z)';
   var op={clef:cl,useOpenNotes:false,useBoldItalic:false,onlyVowel:false,format:bi_formats.gabc,italicizeIntonation:false,flexEqualsTenor:true,prefix:false,suffix:false};
   var g="initial-style: 0;\n%%\n("+cl+") ";
   versos.forEach(function(txt,i){
@@ -3396,8 +3397,28 @@ function partituraVersos(c,rep){
     LINEAS_VERSOS.set(k, fin? vs.concat([VERS_FIN.gloria.join(" ").replace(/ \* /g," ")]) : vs); }
   return GABC_VERSOS.get(k)? {gid:k, cita:V.cita} : null;
 }
+// Con «Repetir el estribillo» en el modo Cantar: cada versículo por separado, seguido de la antífona entera
+function versosSueltos(c,rep){
+  const V=versosComunion(c.gid,rep); if(!V) return null;
+  const n=Math.min(c.vv||0,V.total); if(!n) return null;
+  const items=V.vs.slice(0,Math.min(n,V.vs.length)).map(t=>({t}));
+  if(V.fin && n>=V.total) items.push(V.fin===VERS_FIN.req? {t:V.fin[0]} : {gloria:1});
+  const base=`vco-${c.gid}-${Object.keys(VERS_CO.refs).indexOf(V.ref)}`, ant=gabcDe(c.gid)||"", out=[];
+  for(const [i,it] of items.entries()){
+    const k=`${base}-u${it.gloria?"g":i}`;
+    if(!GABC_VERSOS.has(k)){ let g=null; try{ g=PSALMODIA.versosGabc(ant, it.gloria?[]:[it.t], it.gloria?"gloria":null, true); }catch(e){ console.warn("Versículos",e); }
+      GABC_VERSOS.set(k,g); LINEAS_VERSOS.set(k, it.gloria? [VERS_FIN.gloria.join(" ").replace(/ \* /g," ")] : [it.t]); }
+    if(!GABC_VERSOS.get(k)) return null;
+    out.push(k);
+  }
+  return {gids:out, cita:V.cita};
+}
 function repEnUso(){ return S._enCoro&&S._coro? S._coro.rep : S.rep; }
 function htmlVersos(c,rep){
+  const parti=g=>`<div class="partitura" data-g="${esc(g)}"><p class="cargando">Preparando la partitura…</p></div>`;
+  const su=S.coroR && S._enCoro ? versosSueltos(c,rep) : null;
+  if(su) return `<div class="letania vco"><p class="tlit">Versículos · ${esc(su.cita)}</p></div>`
+    + su.gids.map(g=>parti(g)+`<div class="letania vco-ant"><p class="tlit">Antífona</p></div>`+parti(c.gid)).join("");
   const pv=partituraVersos(c,rep);
   if(pv) return `<div class="letania vco"><p class="tlit">Versículos · ${esc(pv.cita)}</p></div><div class="partitura" data-g="${esc(pv.gid)}"><p class="cargando">Preparando la partitura…</p></div>`;
   const V=versosComunion(c.gid,rep); if(!V) return "";
