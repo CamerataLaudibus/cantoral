@@ -1803,6 +1803,9 @@ function libreriasPDF(){
   return _pdfLibs;
 }
 const nfc=t=>String(t==null?"":t).normalize("NFC");
+// œ́ y Œ́ no tienen forma precompuesta en Unicode: la tipografía del PDF las trae en uso privado (U+F8E0, U+F8E1).
+// Se cambian al escribir (después de pasar a mayúsculas), no antes.
+const pdfLetras=t=>typeof t==="string" ? t.normalize("NFC").replace(/\u0153\u0301/g,"\uF8E0").replace(/\u0152\u0301/g,"\uF8E1") : Array.isArray(t) ? t.map(pdfLetras) : t;
 function sinEtiquetas(h){ const d=document.createElement("div"); d.innerHTML=String(h).replace(/<\/p>|<br\s*\/?>/gi,"\n"); return nfc(d.textContent).replace(/ /g," ").split("\n").map(l=>l.trim()).filter(Boolean); }
 
 /* --- Texto de los cantos, en bloques (estrofas) de renglones --- */
@@ -1861,6 +1864,7 @@ async function partituraParaPDF(gid,trad){
       u.replaceWith(g);
     });
     copia.querySelectorAll("defs").forEach(d=>d.remove());
+    { const w=document.createTreeWalker(copia,NodeFilter.SHOW_TEXT); for(let n=w.nextNode();n;n=w.nextNode()) n.nodeValue=pdfLetras(n.nodeValue); }
     copia.removeAttribute("class"); copia.removeAttribute("style");
     if(!copia.getAttribute("xmlns:xlink")) copia.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:xlink","http://www.w3.org/1999/xlink");
     // Renglones (para cortar entre páginas sin partir un sistema)
@@ -1879,6 +1883,7 @@ async function crearPDF(rep,opc,progreso){
   const doc=new jsPDF({unit:"mm",format:"a5",compress:true});
   const est={Regular:"normal",Italic:"italic",Semibold:"bold"};
   fuentes.forEach(([v,b64])=>{ doc.addFileToVFS("LS-"+v+".ttf",b64); doc.addFont("LS-"+v+".ttf",PDF_FUENTE,est[v]); });
+  ["text","splitTextToSize","getTextWidth","getStringUnitWidth"].forEach(m=>{ const f=doc[m]; if(typeof f==="function") doc[m]=function(t,...r){ return f.call(this,pdfLetras(t),...r); }; });
   const P=PDF_P, ancho=P.w-P.izq-P.der, fondo=P.h-P.inf;
   const mm=pt=>pt*0.3528;
   const fuente=(e,tam,color)=>{ doc.setFont(PDF_FUENTE,e); doc.setFontSize(tam); doc.setTextColor(color||PDF_C.tinta); };
