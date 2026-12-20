@@ -1910,6 +1910,22 @@ function exportar(){
     `<button class="btn primary" data-act="cerrar">Entendido</button>`);
 }
 
+// Mensaje para «Enviar…»: título, fecha y la secuencia de cantos por parte, y al final el enlace.
+// Así se ve el orden en el chat antes de abrir el enlace (la previsualización del enlace no puede mostrarlo).
+function textoCompartir(rep,link){
+  const lin=[nfc(rep.t||"Repertorio de la Misa")];
+  if(rep.d){ const f=fechaLarga(rep.d); lin.push(f.charAt(0).toUpperCase()+f.slice(1)); }
+  lin.push("");
+  const items=secuencia(rep).filter(x=>x.c && x.k!=="canon");
+  if(esEnsayo(rep)) items.forEach((x,i)=>lin.push(`${i+1}. ${nfc(x.c.t)}`));
+  else{
+    const grupos=[];
+    items.forEach(x=>{ const g=grupos[grupos.length-1]; if(g && g.k===x.k) g.t.push(nfc(x.c.t)); else grupos.push({k:x.k,t:[nfc(x.c.t)]}); });
+    grupos.forEach(g=>{ const n=PARTE[g.k]?.n||g.k; lin.push(`${n}: ${g.t[0]}`); g.t.slice(1).forEach(t=>lin.push(`   · ${t}`)); });
+  }
+  lin.push("", link);
+  return lin.join("\n");
+}
 function abrirCompartir(){
   const url=repAEnlace(S.rep);
   hoja("Compartir enlace",`
@@ -2455,8 +2471,7 @@ document.addEventListener("click",async e=>{
     case "enviar": {
       // El enlace va dentro del texto: algunas apps (Telegram, WhatsApp) descartan el campo url
       const link=document.getElementById("lnk").value;
-      const titulo=S.rep.t||"Repertorio de la Misa";
-      const texto=titulo+"\n\n"+link;
+      const texto=textoCompartir(S.rep,link);
       try{ await navigator.share({text:texto}); }
       catch(err){ if(err && err.name!=="AbortError"){ try{ await navigator.clipboard.writeText(link); toast("No se pudo abrir el menú para compartir. El enlace quedó copiado."); }catch{ toast("No se pudo abrir el menú para compartir. Usa «Copiar enlace»."); } } }
       break; }
